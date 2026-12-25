@@ -1,216 +1,343 @@
-// src/app/transparency/page.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Calculator, CheckCircle2, Lock, PieChart, Database } from 'lucide-react';
 import {
-    calculateClergyMonthlyPay,
-    SpiritualRank,
-    ParishTier,
-} from '@/lib/payroll-engine';
+    ShieldCheck,
+    Database,
+    Calculator,
+    CheckCircle2,
+    ArrowUpRight,
+    Clock,
+    Lock,
+} from 'lucide-react';
+import { calculateClergyMonthlyPay } from '@/lib/payroll-engine';
 
-interface PoolRecord {
-    code: string;
-    name_en: string;
-    rule?: string;
-    current_balance: number;
-    status?: string;
+interface FinancialPool {
+    pool_code: string;
+    pool_name: string;
+    restricted_purpose: string;
+    current_balance_usd: number;
+    last_audited_at: string;
+}
+
+interface AuditedDonation {
+    id: string;
+    donor_name: string | null;
+    amount_usd: number;
+    amount_etb: number;
+    currency: string;
+    gateway: string;
+    pool_code: string;
+    is_recurring: boolean;
+    gateway_tx_ref: string;
+    created_at: string;
 }
 
 export default function TransparencyPage() {
-    const [rank, setRank] = useState<SpiritualRank>('KESIS');
-    const [parishTier, setParishTier] = useState<ParishTier>('RURAL_HARDSHIP');
-    const [yearsOfService, setYearsOfService] = useState<number>(8);
-    const [dependentsCount, setDependentsCount] = useState<number>(3);
+    const [pools, setPools] = useState<FinancialPool[]>([]);
+    const [donations, setDonations] = useState<AuditedDonation[]>([]);
+    const [dataSource, setDataSource] = useState<'loading' | 'live-postgres' | 'fallback'>('loading');
 
-    const [pools, setPools] = useState<PoolRecord[]>([]);
-    const [dataSource, setDataSource] = useState<string>('LOADING');
+    // Rural Clergy Pay Matrix Simulator state
+    const [clergyRank, setClergyRank] = useState<'KESIS' | 'DIYAKON'>('KESIS');
+    const [locationTier, setLocationTier] = useState<'URBAN_HUB' | 'SEMI_URBAN' | 'RURAL_HARDSHIP'>(
+        'RURAL_HARDSHIP'
+    );
+    const [yearsOfService, setYearsOfService] = useState<number>(6);
+    const [dependents, setDependents] = useState<number>(3);
 
     useEffect(() => {
         fetch('/api/pools')
             .then((res) => res.json())
             .then((data) => {
-                setPools(data.pools || []);
-                setDataSource(data.source || 'SEED_PREVIEW');
+                if (data.pools && data.pools.length > 0) {
+                    setPools(data.pools);
+                }
+                if (data.donations) {
+                    setDonations(data.donations);
+                }
+                setDataSource(data.source === 'live-postgres' ? 'live-postgres' : 'fallback');
             })
-            .catch(() => setDataSource('SEED_PREVIEW'));
+            .catch(() => setDataSource('fallback'));
     }, []);
 
-    const payslip = calculateClergyMonthlyPay({
-        digitalClergyId: 'EOTC-CLG-00842',
-        fullName: 'Kesis Gebremedhin Tadesse',
-        rank,
-        parishTier,
-        yearsOfService,
-        dependentsCount,
-        isActiveVerified: true,
-    });
+    const simulatedPay = calculateClergyMonthlyPay({
+    digitalClergyId: "SIM-001",
+    fullName: "Simulated Clergy",
+    rank: clergyRank,
+    parishTier: locationTier,
+    yearsOfService,
+    dependentsCount: dependents,
+    isActiveVerified: true,
+  });
+
+    const formatDonorPrivacy = (name: string | null) => {
+        if (!name || name.trim() === '' || name.toLowerCase() === 'anonymous') {
+            return 'Anonymous Supporter';
+        }
+        const parts = name.trim().split(/\s+/);
+        if (parts.length === 1) return `${parts[0][0]}.***`;
+        return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+    };
 
     return (
-        <div className="min-h-screen bg-stone-50 text-stone-900">
-            <header className="border-b border-stone-200 bg-white">
-                <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-                    <Link
-                        href="/"
-                        className="flex items-center gap-2 text-sm font-semibold text-amber-900 hover:underline"
-                    >
-                        <ArrowLeft className="w-4 h-4" />
-                        Back to Home
-                    </Link>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900">
-                        <Database className="w-3.5 h-3.5" />
-                        {dataSource === 'LIVE_POSTGRESQL'
-                            ? 'Connected: Live PostgreSQL Ledger'
-                            : 'Audit Ledger Ready • Zero Clergy Cash Handling'}
-                    </span>
+        <div className="min-h-screen bg-[#F7F3EB] text-[#2A1E17]">
+            <main className="max-w-7xl mx-auto px-6 py-12 space-y-12">
+                {/* Top Status & Header */}
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="max-w-2xl">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2E5A44] text-amber-100 text-xs font-bold mb-3">
+                            <ShieldCheck className="w-4 h-4" />
+                            Independent CPA-Audited Financial Ledger
+                        </span>
+                        <h1 className="text-3xl font-extrabold text-[#2A1E17] mb-2">
+                            Live Treasury Pools & Clergy Equalization Ledger
+                        </h1>
+                        <p className="text-stone-600 text-sm">
+                            Every contribution is cryptographically tagged to a restricted pool and cannot be
+                            diverted. View real-time balances and simulate rural priest pay below.
+                        </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#FFFDF9] border border-[#D8CBB8] text-xs font-bold shadow-xs">
+                        <Database
+                            className={`w-4 h-4 ${dataSource === 'live-postgres' ? 'text-emerald-700' : 'text-amber-700'
+                                }`}
+                        />
+                        <span>
+                            {dataSource === 'loading'
+                                ? 'Syncing Ledger...'
+                                : dataSource === 'live-postgres'
+                                    ? 'Connected: Live PostgreSQL Ledger'
+                                    : 'Preview Mode (Seeded Ledger)'}
+                        </span>
+                    </div>
                 </div>
-            </header>
 
-            <main className="max-w-7xl mx-auto px-6 py-12">
-                <h1 className="text-3xl font-extrabold text-stone-900 mb-2">
-                    Financial Transparency & Clergy Equalization Ledger
-                </h1>
-                <p className="text-stone-600 mb-10 max-w-3xl">
-                    Every birr and dollar is routed into segregated escrow pools. Rural priests and deacons
-                    are paid automatically via bank transfer using an objective, bias-free pay matrix.
-                </p>
-
-                {/* Live Database Pool Balances */}
-                <section className="grid md:grid-cols-3 gap-6 mb-14">
+                {/* Restricted Pools Grid */}
+                <section className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
                     {pools.map((pool) => (
-                        <div key={pool.code} className="bg-white p-6 rounded-xl border border-stone-200 shadow-sm">
-                            <div className="flex items-center justify-between mb-3">
-                                <PieChart className="w-5 h-5 text-amber-700" />
-                                <Lock className="w-4 h-4 text-stone-400" />
+                        <div
+                            key={pool.pool_code}
+                            className="bg-[#FFFDF9] rounded-2xl border border-[#D8CBB8] p-6 shadow-sm flex flex-col justify-between"
+                        >
+                            <div>
+                                <span className="inline-block text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-amber-100 text-amber-900 mb-3">
+                                    {pool.pool_code}
+                                </span>
+                                <h2 className="font-bold text-lg text-[#2A1E17] mb-1">{pool.pool_name}</h2>
+                                <p className="text-xs text-stone-600 mb-5">{pool.restricted_purpose}</p>
                             </div>
-                            <h2 className="font-bold text-lg text-stone-900">{pool.name_en}</h2>
-                            <p className="text-2xl font-extrabold text-amber-900 my-2">
-                                {Number(pool.current_balance).toLocaleString()} ETB
-                            </p>
-                            <p className="text-xs font-medium text-stone-500 mb-2">
-                                {pool.rule || 'Restricted Digital Escrow'}
-                            </p>
-                            <p className="text-xs text-emerald-700 font-semibold">
-                                {pool.status || 'Dual-Signature Audited'}
-                            </p>
+
+                            <div className="pt-4 border-t border-stone-200/70">
+                                <p className="text-xs font-semibold text-stone-500">Current Audited Balance</p>
+                                <p className="text-2xl font-extrabold text-[#8C3B19] my-1">
+                                    ${Number(pool.current_balance_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                </p>
+                                <Link
+                                    href="/give"
+                                    className="inline-flex items-center gap-1 text-xs font-bold text-[#2E5A44] hover:underline mt-1"
+                                >
+                                    Fund This Pool
+                                    <ArrowUpRight className="w-3.5 h-3.5" />
+                                </Link>
+                            </div>
                         </div>
                     ))}
                 </section>
 
-                {/* Interactive Clergy Pay Matrix Simulator */}
-                <section className="bg-white rounded-2xl border border-stone-200 p-8 shadow-sm">
-                    <div className="flex items-center gap-3 mb-6">
-                        <Calculator className="w-6 h-6 text-amber-700" />
+                {/* Live Recent Audited Donations Table */}
+                <section className="bg-[#FFFDF9] rounded-2xl border border-[#D8CBB8] p-7 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                         <div>
-                            <h2 className="text-xl font-bold">Objective Clergy Pay Matrix Simulator</h2>
-                            <p className="text-sm text-stone-500">
-                                Test how the Payroll Engine calculates standardized monthly direct-deposit pay
+                            <h2 className="text-xl font-bold text-[#2A1E17] flex items-center gap-2">
+                                <CheckCircle2 className="w-5 h-5 text-[#2E5A44]" />
+                                Recent Audited Contributions (Public Verification Feed)
+                            </h2>
+                            <p className="text-xs text-stone-600 mt-1">
+                                Verified webhook entries from Diaspora (Stripe USD) and Ethiopia (Chapa ETB).
+                                Donor last names are masked for privacy.
                             </p>
                         </div>
+                        <Link
+                            href="/give"
+                            className="px-4 py-2 rounded-lg bg-[#8C3B19] text-white text-xs font-bold hover:bg-[#702D11] transition"
+                        >
+                            + Make Audited Contribution
+                        </Link>
                     </div>
 
-                    <div className="grid md:grid-cols-2 gap-10">
-                        <div className="space-y-5">
-                            <div>
-                                <label className="block text-sm font-semibold mb-1">Spiritual Rank</label>
-                                <select
-                                    value={rank}
-                                    onChange={(e) => setRank(e.target.value as SpiritualRank)}
-                                    className="w-full rounded-lg border border-stone-300 p-2.5 bg-white"
-                                >
-                                    <option value="DIYAKON">Diyakon (Deacon)</option>
-                                    <option value="KESIS">Kesis (Priest)</option>
-                                    <option value="MEMHIR">Memhir (Scholar / Teacher)</option>
-                                    <option value="ASTEDADARI">Astedadari (Head Priest)</option>
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-semibold mb-1">Parish Location Tier</label>
-                                <select
-                                    value={parishTier}
-                                    onChange={(e) => setParishTier(e.target.value as ParishTier)}
-                                    className="w-full rounded-lg border border-stone-300 p-2.5 bg-white"
-                                >
-                                    <option value="RURAL_HARDSHIP">Rural Hardship Parish (+25% Equalization Bonus)</option>
-                                    <option value="SEMI_URBAN">Semi-Urban Parish (+10% Bonus)</option>
-                                    <option value="URBAN_HUB">Urban Hub Parish (Standard Base)</option>
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-semibold mb-1">
-                                    Years of Ordained Service: <span className="text-amber-800">{yearsOfService} yrs</span>
-                                </label>
-                                <input
-                                    type="range"
-                                    min={0}
-                                    max={30}
-                                    value={yearsOfService}
-                                    onChange={(e) => setYearsOfService(Number(e.target.value))}
-                                    className="w-full accent-amber-800"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-semibold mb-1">
-                                    Family Dependents: <span className="text-amber-800">{dependentsCount}</span>
-                                </label>
-                                <input
-                                    type="range"
-                                    min={0}
-                                    max={6}
-                                    value={dependentsCount}
-                                    onChange={(e) => setDependentsCount(Number(e.target.value))}
-                                    className="w-full accent-amber-800"
-                                />
-                            </div>
+                    {donations.length === 0 ? (
+                        <div className="p-8 text-center rounded-xl bg-[#F7F3EB] border border-dashed border-[#D8CBB8] text-sm text-stone-600">
+                            No completed webhook transactions recorded yet. Complete a test payment on{' '}
+                            <Link href="/give" className="font-bold text-amber-800 underline">
+                                /give
+                            </Link>{' '}
+                            to see it appear here automatically.
                         </div>
-
-                        <div className="bg-stone-50 rounded-xl p-6 border border-stone-200 flex flex-col justify-between">
-                            <div>
-                                <div className="flex items-center justify-between border-b border-stone-200 pb-4 mb-4">
-                                    <div>
-                                        <p className="text-xs text-stone-500">Digital Payslip Preview</p>
-                                        <p className="font-bold text-stone-900">{payslip.digitalClergyId}</p>
-                                    </div>
-                                    <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                        Direct Bank Transfer
-                                    </span>
-                                </div>
-
-                                <div className="space-y-3 text-sm">
-                                    <div className="flex justify-between">
-                                        <span className="text-stone-600">Base Rank Stipend</span>
-                                        <span className="font-semibold">{payslip.basePay.toLocaleString()} ETB</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-stone-600">Service Tenure Increment (2%/yr)</span>
-                                        <span className="font-semibold">+{payslip.tenureBonus.toLocaleString()} ETB</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-stone-600">Family Support Allowance</span>
-                                        <span className="font-semibold">+{payslip.familyAllowance.toLocaleString()} ETB</span>
-                                    </div>
-                                    <div className="flex justify-between text-emerald-800 font-medium">
-                                        <span>Rural Hardship Equalization Bonus</span>
-                                        <span>+{payslip.ruralHardshipBonus.toLocaleString()} ETB</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="border-t border-stone-300 pt-4 mt-6 flex items-baseline justify-between">
-                                <span className="font-bold text-stone-900">Guaranteed Monthly Net Pay</span>
-                                <span className="text-2xl font-extrabold text-amber-900">
-                                    {payslip.totalNetPay.toLocaleString()} ETB
-                                </span>
-                            </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr className="border-b border-[#D8CBB8] text-xs uppercase text-stone-500">
+                                        <th className="py-3 pr-4">Date & Time</th>
+                                        <th className="py-3 pr-4">Contributor</th>
+                                        <th className="py-3 pr-4">Restricted Pool</th>
+                                        <th className="py-3 pr-4">Gateway & Type</th>
+                                        <th className="py-3 pr-4">Verified Amount</th>
+                                        <th className="py-3">Ledger Reference</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-stone-200/70 text-xs">
+                                    {donations.map((tx) => (
+                                        <tr key={tx.id} className="hover:bg-[#F7F3EB]/60 transition">
+                                            <td className="py-3.5 pr-4 whitespace-nowrap text-stone-600">
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Clock className="w-3.5 h-3.5 text-stone-400" />
+                                                    {new Date(tx.created_at).toLocaleDateString('en-US', {
+                                                        month: 'short',
+                                                        day: 'numeric',
+                                                        year: 'numeric',
+                                                    })}
+                                                </span>
+                                            </td>
+                                            <td className="py-3.5 pr-4 font-bold text-[#2A1E17]">
+                                                {formatDonorPrivacy(tx.donor_name)}
+                                            </td>
+                                            <td className="py-3.5 pr-4">
+                                                <span className="px-2.5 py-0.5 rounded-full font-mono font-bold bg-amber-100 text-amber-900">
+                                                    {tx.pool_code}
+                                                </span>
+                                            </td>
+                                            <td className="py-3.5 pr-4 text-stone-700 font-medium">
+                                                {tx.gateway} • {tx.is_recurring ? 'Monthly' : 'One-Time'}
+                                            </td>
+                                            <td className="py-3.5 pr-4 font-extrabold text-[#2E5A44]">
+                                                {tx.currency === 'ETB'
+                                                    ? `ETB ${Number(tx.amount_etb).toLocaleString()}`
+                                                    : `$${Number(tx.amount_usd).toLocaleString('en-US', {
+                                                        minimumFractionDigits: 2,
+                                                    })}`}
+                                            </td>
+                                            <td className="py-3.5 font-mono text-[11px] text-stone-500">
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Lock className="w-3 h-3 text-emerald-700" />
+                                                    {tx.gateway_tx_ref}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
-                    </div>
+                    )}
                 </section>
-            </main>
-        </div>
-    );
+
+                {/* Rural Clergy Pay Matrix Simulator */}
+                <section className="bg-[#FFFDF9] rounded-2xl border border-[#D8CBB8] p-7 shadow-sm">
+                    <div className="flex items-center gap-2 mb-2">
+                        <Calculator className="w-5 h-5 text-[#8C3B19]" />
+            <h2 className="text-xl font-bold text-[#2A1E17]">
+              Rural Clergy Equalization Pay Matrix Simulator
+            </h2>
+          </div>
+          <p className="text-sm text-stone-600 mb-6">
+            Test how our transparent algorithm calculates guaranteed monthly direct deposits—including
+            the +25% Rural Hardship Bonus—so rural priests never suffer poverty.
+          </p>
+
+          <div className="grid md:grid-cols-2 gap-8 items-center">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Clergy Rank</label>
+                <select
+                  value={clergyRank}
+                  onChange={(e) => setClergyRank(e.target.value as 'KESIS' | 'DIYAKON')}
+                  className="w-full rounded-lg border border-stone-300 p-2.5 text-sm bg-white font-medium"
+                >
+                  <option value="KESIS">Ordained Priest (Kesis / ቄስ)</option>
+                  <option value="DIYAKON">Ordained Deacon (Diyakon / ዲያቆን)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Parish Tier</label>
+                <select
+                  value={locationTier}
+                  onChange={(e) =>
+                    setLocationTier(
+                      e.target.value as 'URBAN_HUB' | 'SEMI_URBAN' | 'RURAL_HARDSHIP'
+                    )
+                  }
+                  className="w-full rounded-lg border border-stone-300 p-2.5 text-sm bg-white font-medium"
+                >
+                  <option value="RURAL_HARDSHIP">Rural Hardship Parish (+25% Bonus)</option>
+                  <option value="SEMI_URBAN">Semi-Urban Parish (+10% Bonus)</option>
+                  <option value="URBAN_HUB">Urban Hub Parish (Standard Base)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  Years of Ordained Service: {yearsOfService} yrs
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={30}
+                  value={yearsOfService}
+                  onChange={(e) => setYearsOfService(Number(e.target.value))}
+                  className="w-full accent-[#8C3B19]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  Family Dependents: {dependents}
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={8}
+                  value={dependents}
+                  onChange={(e) => setDependents(Number(e.target.value))}
+                  className="w-full accent-[#8C3B19]"
+                />
+              </div>
+            </div>
+
+            <div className="bg-[#2A1E17] text-[#F7F3EB] rounded-2xl p-6 border border-amber-700/40 space-y-3">
+              <p className="text-xs uppercase tracking-wider text-amber-300 font-bold">
+                Guaranteed Monthly Direct Deposit
+              </p>
+              <p className="text-4xl font-extrabold text-white">
+                ETB {simulatedPay.totalNetPay.toLocaleString()}
+              </p>
+              <div className="pt-3 border-t border-amber-700/30 space-y-1.5 text-xs text-stone-300">
+                <div className="flex justify-between">
+                  <span>Base Stipend:</span>
+                  <span className="font-bold text-white">
+                    ETB {simulatedPay.basePay.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Rural Hardship Bonus:</span>
+                  <span className="font-bold text-emerald-400">
+                    +ETB {simulatedPay.ruralHardshipBonus.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Tenure & Family Allowance:</span>
+                  <span className="font-bold text-amber-300">
+                    +ETB {(simulatedPay.tenureBonus + simulatedPay.familyAllowance).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
 }

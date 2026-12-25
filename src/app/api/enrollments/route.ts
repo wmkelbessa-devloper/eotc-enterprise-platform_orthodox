@@ -1,68 +1,36 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 
-export async function GET(req: NextRequest) {
-    const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId');
-    const parishCode = searchParams.get('parishCode');
-
-    if (!userId || !parishCode) {
-        return NextResponse.json({ enrollments: [] });
-    }
-
+export async function GET() {
     try {
-        const { data, error } = await supabaseAdmin
-            .from('member_enrollments')
-            .select('program_code, monthly_tithe_pledge')
-            .eq('user_id', userId)
-            .eq('parish_code', parishCode);
+        const [poolsRes, donationsRes] = await Promise.all([
+            supabaseAdmin
+                .from('financial_pools')
+                .select('pool_code, pool_name, restricted_purpose, current_balance_usd, last_audited_at')
+                .order('pool_code', { ascending: true }),
+            supabaseAdmin
+                .from('donations')
+                .select(
+                    'id, donor_name, amount_usd, amount_etb, currency, gateway, pool_code, is_recurring, gateway_tx_ref, created_at'
+                )
+                .order('created_at', { ascending: false })
+                .limit(15),
+        ]);
 
-        if (error) {
-            return NextResponse.json({ enrollments: [], error: error.message }, { status: 400 });
+        if (poolsRes.error) {
+            return NextResponse.json(
+                { pools: [], donations: [], source: 'fallback', error: poolsRes.error.message },
+                { status: 200 }
+            );
         }
 
-        return NextResponse.json({ enrollments: data || [] });
-    } catch {
-        return NextResponse.json({ enrollments: [] });
-    }
-}
-
-export async function POST(req: NextRequest) {
-    try {
-        const body = await req.json();
-        const { userId, userEmail, parishCode, programCode, action, monthlyTithePledge } = body;
-
-        if (!userId || !parishCode || !programCode) {
-            return NextResponse.json({ error: 'Missing user or parish details' }, { status: 400 });
-        }
-
-        if (action === 'LEAVE') {
-            const { error } = await supabaseAdmin
-                .from('member_enrollments')
-                .delete()
-                .eq('user_id', userId)
-                .eq('parish_code', parishCode)
-                .eq('program_code', programCode);
-
-            if (error) throw error;
-            return NextResponse.json({ status: 'LEFT', programCode });
-        }
-
-        const { error } = await supabaseAdmin.from('member_enrollments').upsert(
-            {
-                user_id: userId,
-                user_email: userEmail || '',
-                parish_code: parishCode,
-                program_code: programCode,
-                monthly_tithe_pledge: Number(monthlyTithePledge || 0),
-            },
-            { onConflict: 'user_id,parish_code,program_code' }
-        );
-
-        if (error) throw error;
-        return NextResponse.json({ status: 'ENROLLED', programCode });
+        return NextResponse.json({
+            pools: poolsRes.data || [],
+            donations: donationsRes.data || [],
+            source: 'live-postgres',
+        });
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Failed to save enrollment';
-        return NextResponse.json({ error: message }, { status: 500 });
+        const message = err instanceof Error ? err.message : 'Database connection error';
+        return NextResponse.json({ pools: [], donations: [], source: 'fallback', error: message });
     }
 }
