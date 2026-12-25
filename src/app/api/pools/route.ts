@@ -41,7 +41,7 @@ export async function GET() {
     return NextResponse.json({
       pools: normalizedPools,
       donations: normalizedDonations,
-      source: poolsRes.error ? "fallback" : "live-postgres",
+      source: poolsRes.error ? "fallback" : "live-postgres", error: poolsRes.error?.message || null,
     });
   } catch {
     return NextResponse.json({ pools: [], donations: [], source: "fallback" });
