@@ -4,7 +4,16 @@ import Stripe from 'stripe';
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json();
-        const { poolCode, region, frequency, amount, donorName, donorEmail } = body;
+        const {
+            poolCode,
+            serviceType = 'GENERAL_POOL',
+            percentageRate = null,
+            region,
+            frequency,
+            amount,
+            donorName,
+            donorEmail,
+        } = body;
 
         const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
         const txRef = `${region === 'DIASPORA_USD' ? 'STRP' : 'CHPA'}-${poolCode}-${Date.now()}`;
@@ -25,8 +34,10 @@ export async function POST(req: NextRequest) {
                         price_data: {
                             currency: 'usd',
                             product_data: {
-                                name: `EOTC Restricted Fund: ${poolCode}`,
-                                description: '100% Digital Escrow • Zero Cash Leakage',
+                                name: `EOTC ${serviceType.replace(/_/g, ' ')} → ${poolCode}`,
+                                description: percentageRate
+                                    ? `${percentageRate}% Income Pledge • 100% Digital Escrow`
+                                    : '100% Digital Escrow • Zero Cash Leakage',
                             },
                             unit_amount: Math.round(Number(amount) * 100),
                             ...(frequency === 'MONTHLY' && { recurring: { interval: 'month' } }),
@@ -34,7 +45,13 @@ export async function POST(req: NextRequest) {
                         quantity: 1,
                     },
                 ],
-                metadata: { poolCode, donorName: donorName || 'Anonymous', txRef },
+                metadata: {
+                    poolCode,
+                    serviceType,
+                    percentageRate: percentageRate ? String(percentageRate) : '',
+                    donorName: donorName || 'Anonymous',
+                    txRef,
+                },
                 success_url: `${siteUrl}/give?success=true&ref=${txRef}`,
                 cancel_url: `${siteUrl}/give?canceled=true`,
             });
@@ -48,7 +65,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ simulated: true, txRef });
         }
 
-        const chapaResponse = await fetch('https://chapa.co', {
+        const chapaResponse = await fetch('https://api.chapa.co/v1/transaction/initialize', {
             method: 'POST',
             headers: {
                 Authorization: `Bearer ${chapaKey}`,
@@ -65,7 +82,7 @@ export async function POST(req: NextRequest) {
                 return_url: `${siteUrl}/give?success=true&ref=${txRef}`,
                 customization: {
                     title: 'EOTC Institutional Trust',
-                    description: `Restricted Pool: ${poolCode}`,
+                    description: `${serviceType} (${poolCode})`,
                 },
             }),
         });

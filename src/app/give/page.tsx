@@ -12,10 +12,17 @@ import {
   CheckCircle2,
   Lock,
   Loader2,
+  Percent,
 } from 'lucide-react';
 
 type PoolCode = 'CLERGY_EQUALIZATION' | 'CONSTRUCTION_CORP' | 'AGRICULTURE_TRUST' | 'HEALTH_EDU';
 type GatewayRegion = 'DIASPORA_USD' | 'ETHIOPIA_ETB';
+type ServiceType =
+  | 'GENERAL_POOL'
+  | 'MONTHLY_TITHE_ASRAT'
+  | 'MEZMUR_YOUTH_PROGRAM'
+  | 'SACRAMENT_MEMORIAL'
+  | 'HOLIDAY_FEAST_GIFT';
 
 export default function GivePage() {
   const [selectedPool, setSelectedPool] = useState<PoolCode>('CLERGY_EQUALIZATION');
@@ -27,6 +34,12 @@ export default function GivePage() {
   const [receiptRef, setReceiptRef] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Additional Payment Options: Service Category & Optional Percentage Calculator
+  const [serviceType, setServiceType] = useState<ServiceType>('MONTHLY_TITHE_ASRAT');
+  const [usePercentage, setUsePercentage] = useState<boolean>(false);
+  const [monthlyIncome, setMonthlyIncome] = useState<number>(3000);
+  const [percentageRate, setPercentageRate] = useState<number>(10);
 
   const pools = [
     {
@@ -59,17 +72,38 @@ export default function GivePage() {
     },
   ];
 
+  const serviceOptions: { code: ServiceType; label: string }[] = [
+    { code: 'MONTHLY_TITHE_ASRAT', label: 'Monthly Membership & Tithe (Asrat)' },
+    { code: 'MEZMUR_YOUTH_PROGRAM', label: 'Mezmur Choir, Youth & Elders Program Fee' },
+    { code: 'SACRAMENT_MEMORIAL', label: 'Baptism, Wedding & Memorial (Teskar) Service' },
+    { code: 'HOLIDAY_FEAST_GIFT', label: 'Timket, Fasika & Meskel Feast Offering' },
+    { code: 'GENERAL_POOL', label: 'Direct Restricted Pool Contribution' },
+  ];
+
   const presets =
     region === 'DIASPORA_USD'
       ? Array(25, 50, 100, 250, 500)
       : Array(500, 1000, 2500, 5000, 10000);
+  const percentagePresets = Array(2, 5, 10, 15, 20);
   const currencySymbol = region === 'DIASPORA_USD' ? '$' : 'ETB ';
 
   const handleRegionSwitch = (newRegion: GatewayRegion) => {
     setRegion(newRegion);
-    setAmount(newRegion === 'DIASPORA_USD' ? 50 : 1000);
+    if (usePercentage) {
+      const defaultIncome = newRegion === 'DIASPORA_USD' ? 3000 : 15000;
+      setMonthlyIncome(defaultIncome);
+      setAmount(Math.round((defaultIncome * percentageRate) / 100));
+    } else {
+      setAmount(newRegion === 'DIASPORA_USD' ? 50 : 1000);
+    }
     setReceiptRef(null);
     setErrorMsg(null);
+  };
+
+  const handlePercentageChange = (newIncome: number, newRate: number) => {
+    setMonthlyIncome(newIncome);
+    setPercentageRate(newRate);
+    setAmount(Math.max(1, Math.round((newIncome * newRate) / 100)));
   };
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
@@ -83,6 +117,8 @@ export default function GivePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           poolCode: selectedPool,
+          serviceType,
+          percentageRate: usePercentage ? percentageRate : null,
           region,
           frequency,
           amount,
@@ -113,6 +149,7 @@ export default function GivePage() {
   };
 
   const activePoolObj = pools.find((p) => p.code === selectedPool)!;
+  const activeServiceObj = serviceOptions.find((s) => s.code === serviceType)!;
 
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900">
@@ -168,16 +205,14 @@ export default function GivePage() {
                     setReceiptRef(null);
                     setErrorMsg(null);
                   }}
-                  className={`w-full text-left p-5 rounded-2xl border-2 transition flex items-start gap-4 ${
-                    isSelected
+                  className={`w-full text-left p-5 rounded-2xl border-2 transition flex items-start gap-4 ${isSelected
                       ? 'border-amber-800 bg-amber-50/40 shadow-sm'
                       : 'border-stone-200 bg-white hover:border-stone-300'
-                  }`}
+                    }`}
                 >
                   <div
-                    className={`p-3 rounded-xl shrink-0 ${
-                      isSelected ? 'bg-amber-800 text-white' : 'bg-stone-100 text-stone-700'
-                    }`}
+                    className={`p-3 rounded-xl shrink-0 ${isSelected ? 'bg-amber-800 text-white' : 'bg-stone-100 text-stone-700'
+                      }`}
                   >
                     <Icon className="w-6 h-6" />
                   </div>
@@ -209,164 +244,9 @@ export default function GivePage() {
                       {currencySymbol}
                       {amount.toLocaleString()}
                     </span>{' '}
-                    ({frequency === 'MONTHLY' ? 'Monthly Recurring' : 'One-Time'}) has been tagged
-                    to <span className="font-bold text-amber-900">{activePoolObj.title}</span>.
+                    ({frequency === 'MONTHLY' ? 'Monthly Recurring' : 'One-Time'}) for{' '}
+                    <span className="font-semibold text-stone-800">{activeServiceObj.label}</span>{' '}
+                    has been tagged to{' '}
+                    <span className="font-bold text-amber-900">{activePoolObj.title}</span>.
                   </p>
                   <div className="bg-stone-100 p-3 rounded-lg font-mono text-xs text-stone-800">
-                    Ledger Tx Ref: {receiptRef}
-                  </div>
-                  <div className="pt-4 flex flex-col gap-2">
-                    <Link
-                      href="/transparency"
-                      className="w-full py-2.5 rounded-lg bg-amber-800 text-white text-sm font-semibold hover:bg-amber-900 transition"
-                    >
-                      Verify on Live Transparency Ledger
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => setReceiptRef(null)}
-                      className="w-full py-2 text-xs font-semibold text-stone-500 hover:text-stone-800"
-                    >
-                      Make Another Contribution
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={handleCheckoutSubmit} className="space-y-5">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-stone-500">
-                    2. Select Gateway & Amount
-                  </h2>
-
-                  <div className="grid grid-cols-2 gap-2 p-1 bg-stone-100 rounded-xl">
-                    <button
-                      type="button"
-                      onClick={() => handleRegionSwitch('DIASPORA_USD')}
-                      className={`py-2 text-xs font-bold rounded-lg transition ${
-                        region === 'DIASPORA_USD'
-                          ? 'bg-white text-amber-900 shadow-sm'
-                          : 'text-stone-600'
-                      }`}
-                    >
-                      Diaspora (USD • Stripe)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRegionSwitch('ETHIOPIA_ETB')}
-
-                      className={`py-2 text-xs font-bold rounded-lg transition ${
-                        region === 'ETHIOPIA_ETB'
-                          ? 'bg-white text-amber-900 shadow-sm'
-                          : 'text-stone-600'
-                      }`}
-                    >
-                      Ethiopia (ETB • Chapa/Telebirr)
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setFrequency('MONTHLY')}
-                      className={`py-2 rounded-lg border text-xs font-bold transition ${
-                        frequency === 'MONTHLY'
-                          ? 'border-amber-800 bg-amber-50 text-amber-900'
-                          : 'border-stone-200 text-stone-600'
-                      }`}
-                    >
-                      Monthly Equalization
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFrequency('ONCE')}
-                      className={`py-2 rounded-lg border text-xs font-bold transition ${
-                        frequency === 'ONCE'
-                          ? 'border-amber-800 bg-amber-50 text-amber-900'
-                          : 'border-stone-200 text-stone-600'
-                      }`}
-                    >
-                      One-Time Gift
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-5 gap-2">
-                    {presets.map((val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setAmount(val)}
-                        className={`py-2 rounded-lg text-xs font-bold border transition ${
-                          amount === val
-                            ? 'bg-amber-800 text-white border-amber-800'
-                            : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
-                        }`}
-                      >
-                        {region === 'DIASPORA_USD' ? `$${val}` : val}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-600 mb-1">
-                      Custom Amount ({region === 'DIASPORA_USD' ? 'USD' : 'ETB'})
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      required
-                      value={amount}
-                      onChange={(e) => setAmount(Number(e.target.value))}
-                      className="w-full rounded-lg border border-stone-300 p-2.5 font-bold text-stone-900"
-                    />
-                  </div>
-
-                  <div className="space-y-3">
-                    <input
-                      type="text"
-                      placeholder="Full Name (or leave blank for Anonymous)"
-                      value={donorName}
-                      onChange={(e) => setDonorName(e.target.value)}
-                      className="w-full rounded-lg border border-stone-300 p-2.5 text-sm"
-                    />
-                    <input
-                      type="email"
-                      required
-                      placeholder="Email for 501(c)(3) / Audit Receipt"
-                      value={donorEmail}
-                      onChange={(e) => setDonorEmail(e.target.value)}
-                      className="w-full rounded-lg border border-stone-300 p-2.5 text-sm"
-                    />
-                  </div>
-
-                  {errorMsg && (
-                    <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
-                      {errorMsg}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3.5 rounded-xl bg-amber-800 text-white font-bold text-sm hover:bg-amber-900 transition flex items-center justify-center gap-2 disabled:opacity-60"
-                  >
-                    {loading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Connecting to Escrow Gateway...
-                      </>
-                    ) : (
-                      <>
-                        <Lock className="w-4 h-4" />
-                        Commit {currencySymbol}
-                        {amount.toLocaleString()} to {activePoolObj.title}
-                      </>
-                    )}
-                  </button>
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-}
