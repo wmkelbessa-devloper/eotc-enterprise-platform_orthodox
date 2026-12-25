@@ -18,7 +18,6 @@ export async function POST(req: NextRequest) {
 
             const stripe = new Stripe(stripeKey);
             const session = await stripe.checkout.sessions.create({
-                payment_method_types: ['card'],
                 customer_email: donorEmail,
                 mode: frequency === 'MONTHLY' ? 'subscription' : 'payment',
                 line_items: [
