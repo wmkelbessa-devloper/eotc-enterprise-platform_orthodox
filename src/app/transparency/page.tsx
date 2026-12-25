@@ -34,8 +34,15 @@ interface AuditedDonation {
     created_at: string;
 }
 
+const DEFAULT_POOLS: FinancialPool[] = [
+  { pool_code: "CLERGY_EQUALIZATION", pool_name: "Central Clergy Equalization Pool", restricted_purpose: "Guaranteed monthly salaries & +25% rural hardship bonuses for rural Kesis & Diyakon.", current_balance_usd: 142500, last_audited_at: "" },
+  { pool_code: "CONSTRUCTION_CORP", pool_name: "In-House Engineering & Construction", restricted_purpose: "Direct bulk materials & church engineers building rural sanctuaries at cost.", current_balance_usd: 318000, last_audited_at: "" },
+  { pool_code: "AGRICULTURE_TRUST", pool_name: "Rural Agriculture & Land Development", restricted_purpose: "Irrigation, tractors & commercial crops for self-sustaining parish farms.", current_balance_usd: 215000, last_audited_at: "" },
+  { pool_code: "HEALTH_EDU", pool_name: "Schools, Clinics & Clergy Scholarships", restricted_purpose: "Rural clinics & free K-12 STEM & Ge'ez schooling for rural clergy children.", current_balance_usd: 184000, last_audited_at: "" },
+];
+
 export default function TransparencyPage() {
-    const [pools, setPools] = useState<FinancialPool[]>([]);
+    const [pools, setPools] = useState<FinancialPool[]>(DEFAULT_POOLS);
     const [donations, setDonations] = useState<AuditedDonation[]>([]);
     const [dataSource, setDataSource] = useState<'loading' | 'live-postgres' | 'fallback'>('loading');
 
