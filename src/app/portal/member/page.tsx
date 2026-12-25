@@ -1,11 +1,9 @@
 'use client';
-import { AuthGuard } from '@/components/AuthGuard';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-    ArrowLeft,
     Music,
     Users,
     HeartHandshake,
@@ -13,14 +11,25 @@ import {
     CheckCircle2,
     Landmark,
     ShieldCheck,
+    Database,
+    Loader2,
 } from 'lucide-react';
+import { AuthGuard } from '@/components/AuthGuard';
+import { supabase } from '@/lib/supabase-browser';
 
 function MemberPortalContent() {
     const searchParams = useSearchParams();
-    const parishCode = searchParams.get('parish') || 'EOTC-PDX-001';
     const initialProgram = searchParams.get('program') || 'MEZMUR_CHOIR';
 
+    const [userId, setUserId] = useState<string | null>(null);
+    const [userEmail, setUserEmail] = useState<string>('');
+    const [parishCode, setParishCode] = useState<string>(
+        searchParams.get('parish') || 'EOTC-PDX-001'
+    );
     const [enrolledIds, setEnrolledIds] = useState<string[]>([initialProgram]);
+    const [tithePledge, setTithePledge] = useState<number>(100);
+    const [savingId, setSavingId] = useState<string | null>(null);
+    const [syncedWithDb, setSyncedWithDb] = useState<boolean>(false);
 
     const parishNames: Record<string, string> = {
         'EOTC-PDX-001': 'St. Mary Ethiopian Orthodox Church (Portland, OR)',
@@ -28,6 +37,38 @@ function MemberPortalContent() {
         'EOTC-SHW-042': 'Debre Tsion Kidus Mikael Rural Parish (North Shewa)',
         'EOTC-DC-009': 'Debre Selam Kidist Mariam (Washington, DC)',
     };
+
+    useEffect(() => {
+        supabase.auth.getSession().then(async ({ data }) => {
+            const user = data.session?.user;
+            if (!user) return;
+
+            const resolvedParish =
+                searchParams.get('parish') ||
+                (user.user_metadata?.parish_code as string) ||
+                'EOTC-PDX-001';
+
+            setUserId(user.id);
+            setUserEmail(user.email || '');
+            setParishCode(resolvedParish);
+
+            const res = await fetch(
+                `/api/enrollments?userId=${user.id}&parishCode=${resolvedParish}`
+            );
+            const json = await res.json();
+            if (json.enrollments && json.enrollments.length > 0) {
+                setEnrolledIds(json.enrollments.map((e: { program_code: string }) => e.program_code));
+                const titheRow = json.enrollments.find(
+                    (e: { program_code: string; monthly_tithe_pledge: number }) =>
+                        e.program_code === 'GENERAL_TITHE'
+                );
+                if (titheRow && titheRow.monthly_tithe_pledge > 0) {
+                    setTithePledge(Number(titheRow.monthly_tithe_pledge));
+                }
+                setSyncedWithDb(true);
+            }
+        });
+    }, [searchParams]);
 
     const parishPrograms = [
         {
@@ -64,46 +105,54 @@ function MemberPortalContent() {
         },
     ];
 
-    const toggleEnrollment = (id: string) => {
-        setEnrolledIds((prev) =>
-            prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-        );
+    const handleToggleEnrollment = async (programId: string) => {
+        const isCurrentlyEnrolled = enrolledIds.includes(programId);
+        const action = isCurrentlyEnrolled ? 'LEAVE' : 'JOIN';
+
+        setSavingId(programId);
+        try {
+            if (userId) {
+                const res = await fetch('/api/enrollments', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId,
+                        userEmail,
+                        parishCode,
+                        programCode: programId,
+                        action,
+                        monthlyTithePledge: programId === 'GENERAL_TITHE' ? tithePledge : 0,
+                    }),
+                });
+                if (res.ok) {
+                    setSyncedWithDb(true);
+                }
+            }
+
+            setEnrolledIds((prev) =>
+                isCurrentlyEnrolled ? prev.filter((item) => item !== programId) : [...prev, programId]
+            );
+        } finally {
+            setSavingId(null);
+        }
     };
 
     return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-            <header className="border-b border-stone-200 bg-white">
-                <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-                    <Link
-                        href="/"
-                        className="flex items-center gap-2 text-sm font-semibold text-amber-900 hover:underline"
-                    >
-                        <ArrowLeft className="w-4 h-4" />
-                        Back to Home
-                    </Link>
-                    <div className="flex items-center gap-4 text-sm font-semibold">
-                        <Link href="/login" className="text-stone-600 hover:text-amber-900">
-                            Switch Parish / Log Out
-                        </Link>
-                        <Link
-                            href="/give"
-                            className="px-3.5 py-1.5 rounded-lg bg-amber-800 text-white hover:bg-amber-900 transition"
-                        >
-                            Pay Tithe / Program Fee
-                        </Link>
-                    </div>
-                </div>
-            </header>
-
+        <div className="min-h-screen bg-[#F7F3EB] text-[#2A1E17]">
             <main className="max-w-6xl mx-auto px-6 py-12 space-y-10">
-                {/* Home Parish Banner */}
-                <div className="bg-white rounded-2xl border border-stone-200 p-7 shadow-sm flex flex-wrap items-center justify-between gap-6">
+                <div className="bg-[#FFFDF9] rounded-2xl border border-[#D8CBB8] p-7 shadow-sm flex flex-wrap items-center justify-between gap-6">
                     <div>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold mb-2">
-                            <Landmark className="w-3.5 h-3.5" />
-                            Active Home Parish • {parishCode}
-                        </span>
-                        <h1 className="text-2xl md:text-3xl font-extrabold text-stone-900">
+                        <div className="flex flex-wrap items-center gap-2 mb-2">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
+                                <Landmark className="w-3.5 h-3.5" />
+                                Active Home Parish • {parishCode}
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-bold">
+                                <Database className="w-3 h-3" />
+                                {syncedWithDb ? 'Saved in PostgreSQL' : 'Ready to Sync'}
+                            </span>
+                        </div>
+                        <h1 className="text-2xl md:text-3xl font-extrabold text-[#2A1E17]">
                             {parishNames[parishCode] || parishCode}
                         </h1>
                         <p className="text-sm text-stone-600 mt-1">
@@ -124,9 +173,8 @@ function MemberPortalContent() {
                     </div>
                 </div>
 
-                {/* Parish Spiritual Programs & Fellowships */}
                 <section>
-                    <h2 className="text-xl font-bold text-stone-900 mb-2">
+                    <h2 className="text-xl font-bold text-[#2A1E17] mb-2">
                         Parish Programs, Fellowships & Membership Groups
                     </h2>
                     <p className="text-sm text-stone-600 mb-6">
@@ -137,11 +185,12 @@ function MemberPortalContent() {
                         {parishPrograms.map((program) => {
                             const Icon = program.icon;
                             const isEnrolled = enrolledIds.includes(program.id);
+                            const isSaving = savingId === program.id;
 
                             return (
                                 <div
                                     key={program.id}
-                                    className={`bg-white rounded-2xl border-2 p-6 shadow-sm flex flex-col justify-between transition ${isEnrolled ? 'border-emerald-700' : 'border-stone-200'
+                                    className={`bg-[#FFFDF9] rounded-2xl border-2 p-6 shadow-sm flex flex-col justify-between transition ${isEnrolled ? 'border-[#2E5A44]' : 'border-[#D8CBB8]'
                                         }`}
                                 >
                                     <div>
@@ -157,12 +206,28 @@ function MemberPortalContent() {
                                             )}
                                         </div>
 
-                                        <h3 className="font-bold text-lg text-stone-900 mb-1">{program.title}</h3>
+                                        <h3 className="font-bold text-lg text-[#2A1E17] mb-1">{program.title}</h3>
                                         <p className="text-xs font-semibold text-amber-800 mb-2">{program.schedule}</p>
                                         <p className="text-xs text-stone-600 mb-3">
                                             <strong>Spiritual Lead:</strong> {program.lead}
                                         </p>
-                                        <p className="text-xs text-stone-500 bg-stone-50 p-2.5 rounded-lg border border-stone-100 mb-5">
+
+                                        {program.id === 'GENERAL_TITHE' && (
+                                            <div className="mb-4 p-3 rounded-xl bg-[#F7F3EB] border border-amber-800/20">
+                                                <label className="block text-[11px] font-bold text-stone-700 mb-1">
+                                                    Monthly Asrat Tithe Pledge ($ USD)
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={5}
+                                                    value={tithePledge}
+                                                    onChange={(e) => setTithePledge(Number(e.target.value))}
+                                                    className="w-full rounded-lg border border-stone-300 p-2 text-xs font-bold bg-white"
+                                                />
+                                            </div>
+                                        )}
+
+                                        <p className="text-xs text-stone-500 bg-[#F7F3EB] p-2.5 rounded-lg border border-stone-200/60 mb-5">
                                             {program.feeLabel}
                                         </p>
                                     </div>
@@ -170,29 +235,39 @@ function MemberPortalContent() {
                                     <div className="flex items-center gap-3">
                                         <button
                                             type="button"
-                                            onClick={() => toggleEnrollment(program.id)}
-                                            className={`flex-1 py-2.5 rounded-lg text-xs font-bold transition ${isEnrolled
-                                                    ? 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-                                                    : 'bg-amber-800 text-white hover:bg-amber-900'
+                                            disabled={isSaving}
+                                            onClick={() => handleToggleEnrollment(program.id)}
+                                            className={`flex-1 py-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${isEnrolled
+                                                ? 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                                                : 'bg-[#8C3B19] text-white hover:bg-[#702D11]'
                                                 }`}
-                                        >
-                                            {isEnrolled ? 'Leave Group' : 'Join Program'}
-                                        </button>
-                                        <Link
-                                            href="/give"
-                                            className="px-4 py-2.5 rounded-lg border border-stone-300 text-xs font-bold text-stone-800 hover:bg-stone-50 transition"
-                                        >
-                                            Contribute
-                                        </Link>
-                                    </div>
-                                </div>
+                    >
+                      {isSaving ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Saving...
+                        </>
+                      ) : isEnrolled ? (
+                        'Leave Group'
+                      ) : (
+                        'Join & Save to Parish'
+                      )}
+                    </button>
+                    <Link
+                      href="/give"
+                      className="px-4 py-2.5 rounded-lg border border-stone-300 bg-white text-xs font-bold text-stone-800 hover:bg-stone-50 transition"
+                    >
+                      Contribute
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </main>
+    </div>
   );
-})}
-                    </div>
-                </section>
-            </main>
-        </div>
-    );
 }
 
 export default function MemberPortalPage() {
