@@ -70,6 +70,7 @@ export function Navbar() {
 
     const navItems = [
         { href: '/', label: 'Home' },
+    { href: '/governance', label: 'Charter & Bylaws' },
         { href: '/transparency', label: 'Audit Ledger' },
         { href: '/projects', label: 'Projects' },
         { href: '/portal/ceo', label: 'CEO Portal' },

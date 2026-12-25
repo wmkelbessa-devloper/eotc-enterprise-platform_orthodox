@@ -1,51 +1,46 @@
-// src/app/api/pools/route.ts
-import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
-
-const FALLBACK_POOLS = [
-    {
-        code: 'CLERGY_EQUALIZATION',
-        name_en: 'Central Clergy Equalization Pool',
-        rule: '30% Urban Levy + Diaspora Direct Giving',
-        current_balance: 14850000,
-        status: '100% Restricted to Clergy Salaries & Healthcare',
-    },
-    {
-        code: 'CONSTRUCTION_CORP',
-        name_en: 'In-House Engineering & Construction',
-        rule: 'Zero External Contractor Markup',
-        current_balance: 12400000,
-        status: 'Milestone Escrow • Audited by Civil Engineers',
-    },
-    {
-        code: 'AGRICULTURE_TRUST',
-        name_en: 'Rural Agriculture & Land Development',
-        rule: '50% Local Parish • 30% Reinvested • 20% Clergy Pool',
-        current_balance: 16000000,
-        status: 'Self-Sustaining Commercial Farms & Land Trust',
-    },
-];
+import { NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase";
 
 export async function GET() {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  try {
+    const [poolsRes, donationsRes] = await Promise.all([
+      supabaseAdmin
+        .from("financial_pools")
+        .select("*")
+        .order("pool_code", { ascending: true }),
+      supabaseAdmin
+        .from("donations")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(15),
+    ]);
 
-    // Return seeded fallback data until real Supabase URL is added to .env.local
-    if (!supabaseUrl || supabaseUrl.includes('your-project-id')) {
-        return NextResponse.json({ source: 'SEED_PREVIEW', pools: FALLBACK_POOLS });
-    }
+    const normalizedPools = (poolsRes.data || []).map((p: Record<string, unknown>) => ({
+      pool_code: p.pool_code,
+      pool_name: p.pool_name || p.name || p.pool_code,
+      restricted_purpose: p.restricted_purpose || p.description || "Restricted Escrow Pool",
+      current_balance_usd: Number(p.balance_usd ?? p.current_balance_usd ?? 0),
+    }));
 
-    try {
-        const { data, error } = await supabaseAdmin
-            .from('financial_pools')
-            .select('code, name_en, current_balance, updated_at')
-            .order('code');
+    const normalizedDonations = (donationsRes.data || []).map((d: Record<string, unknown>) => ({
+      id: d.id,
+      donor_name: d.donor_name || "Anonymous",
+      amount_usd: Number(d.amount_usd ?? d.amount ?? 0),
+      amount_etb: Number(d.amount_etb ?? d.amount ?? 0),
+      currency: d.currency || "USD",
+      gateway: d.gateway || "STRIPE",
+      pool_code: d.pool_code || "CLERGY_EQUALIZATION",
+      is_recurring: Boolean(d.is_recurring),
+      gateway_tx_ref: d.gateway_tx_ref || d.tx_reference || "VERIFIED-TX",
+      created_at: d.created_at,
+    }));
 
-        if (error || !data || data.length === 0) {
-            return NextResponse.json({ source: 'SEED_PREVIEW', pools: FALLBACK_POOLS });
-        }
-
-        return NextResponse.json({ source: 'LIVE_POSTGRESQL', pools: data });
-    } catch {
-        return NextResponse.json({ source: 'SEED_PREVIEW', pools: FALLBACK_POOLS });
-    }
+    return NextResponse.json({
+      pools: normalizedPools,
+      donations: normalizedDonations,
+      source: poolsRes.error ? "fallback" : "live-postgres",
+    });
+  } catch {
+    return NextResponse.json({ pools: [], donations: [], source: "fallback" });
+  }
 }
