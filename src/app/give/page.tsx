@@ -277,22 +277,20 @@ export default function GivePage() {
                     <button
                       type="button"
                       onClick={() => handleRegionSwitch('DIASPORA_USD')}
-                      className={`py-2 text-xs font-bold rounded-lg transition ${
-                        region === 'DIASPORA_USD'
+                      className={`py-2 text-xs font-bold rounded-lg transition ${region === 'DIASPORA_USD'
                           ? 'bg-white text-amber-900 shadow-sm'
                           : 'text-stone-600'
-                      }`}
+                        }`}
                     >
                       Diaspora (USD • Stripe)
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRegionSwitch('ETHIOPIA_ETB')}
-                      className={`py-2 text-xs font-bold rounded-lg transition ${
-                        region === 'ETHIOPIA_ETB'
+                      className={`py-2 text-xs font-bold rounded-lg transition ${region === 'ETHIOPIA_ETB'
                           ? 'bg-white text-amber-900 shadow-sm'
                           : 'text-stone-600'
-                      }`}
+                        }`}
                     >
                       Ethiopia (ETB • Chapa/Telebirr)
                     </button>
@@ -319,22 +317,20 @@ export default function GivePage() {
                     <button
                       type="button"
                       onClick={() => setFrequency('MONTHLY')}
-                      className={`py-2 rounded-lg border text-xs font-bold transition ${
-                        frequency === 'MONTHLY'
+                      className={`py-2 rounded-lg border text-xs font-bold transition ${frequency === 'MONTHLY'
                           ? 'border-amber-800 bg-amber-50 text-amber-900'
                           : 'border-stone-200 text-stone-600'
-                      }`}
+                        }`}
                     >
                       Monthly Recurring
                     </button>
                     <button
                       type="button"
                       onClick={() => setFrequency('ONCE')}
-                      className={`py-2 rounded-lg border text-xs font-bold transition ${
-                        frequency === 'ONCE'
+                      className={`py-2 rounded-lg border text-xs font-bold transition ${frequency === 'ONCE'
                           ? 'border-amber-800 bg-amber-50 text-amber-900'
                           : 'border-stone-200 text-stone-600'
-                      }`}
+                        }`}
                     >
                       One-Time Payment
                     </button>
@@ -350,11 +346,10 @@ export default function GivePage() {
                           handlePercentageChange(monthlyIncome, percentageRate);
                         }
                       }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition ${
-                        usePercentage
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold transition ${usePercentage
                           ? 'bg-amber-800 text-white'
                           : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-                      }`}
+                        }`}
                     >
                       <Percent className="w-3 h-3" />
                       {usePercentage ? 'Percentage Mode On' : 'Calculate by % of Income'}
@@ -369,11 +364,10 @@ export default function GivePage() {
                             key={pct}
                             type="button"
                             onClick={() => handlePercentageChange(monthlyIncome, pct)}
-                            className={`py-1.5 rounded-lg text-xs font-bold border transition ${
-                              percentageRate === pct
+                            className={`py-1.5 rounded-lg text-xs font-bold border transition ${percentageRate === pct
                                 ? 'bg-amber-800 text-white border-amber-800'
                                 : 'bg-white text-stone-700 border-stone-200'
-                            }`}
+                              }`}
                           >
                             {pct}%
                           </button>
@@ -418,11 +412,10 @@ export default function GivePage() {
                           key={val}
                           type="button"
                           onClick={() => setAmount(val)}
-                          className={`py-2 rounded-lg text-xs font-bold border transition ${
-                            amount === val
+                          className={`py-2 rounded-lg text-xs font-bold border transition ${amount === val
                               ? 'bg-amber-800 text-white border-amber-800'
                               : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'
-                          }`}
+                            }`}
                         >
                           {region === 'DIASPORA_USD' ? `$${val}` : val}
                         </button>
