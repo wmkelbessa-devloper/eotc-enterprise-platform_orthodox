@@ -1,4 +1,5 @@
 'use client';
+import { AuthGuard } from '@/components/AuthGuard';
 
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
@@ -70,7 +71,7 @@ function MemberPortalContent() {
     };
 
     return (
-        <div className="min-h-screen bg-stone-50 text-stone-900">
+    <div className="min-h-screen bg-stone-50 text-stone-900">
             <header className="border-b border-stone-200 bg-white">
                 <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
                     <Link
@@ -185,8 +186,8 @@ function MemberPortalContent() {
                                         </Link>
                                     </div>
                                 </div>
-                            );
-                        })}
+  );
+})}
                     </div>
                 </section>
             </main>
@@ -195,9 +196,11 @@ function MemberPortalContent() {
 }
 
 export default function MemberPortalPage() {
-    return (
-        <Suspense fallback={<div className="p-12 text-center text-stone-500">Loading Parish Portal...</div>}>
-            <MemberPortalContent />
-        </Suspense>
-    );
+  return (
+    <AuthGuard>
+      <Suspense fallback={<div className="p-12 text-center text-stone-500">Loading Parish Portal...</div>}>
+        <MemberPortalContent />
+      </Suspense>
+    </AuthGuard>
+  );
 }

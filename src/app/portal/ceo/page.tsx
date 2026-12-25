@@ -1,5 +1,6 @@
 // src/app/portal/ceo/page.tsx
 'use client';
+import { AuthGuard } from '@/components/AuthGuard';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -48,7 +49,8 @@ export default function CeoPortalPage() {
     const canDisburse = ceoSigned && treasurerSigned && !disbursed;
 
     return (
-        <div className="min-h-screen bg-stone-50 text-stone-900">
+    <AuthGuard>
+    <div className="min-h-screen bg-stone-50 text-stone-900">
             <header className="border-b border-stone-200 bg-white">
                 <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
                     <Link
@@ -226,5 +228,6 @@ export default function CeoPortalPage() {
                 </section>
             </main>
         </div>
-    );
+    </AuthGuard>
+  );
 }

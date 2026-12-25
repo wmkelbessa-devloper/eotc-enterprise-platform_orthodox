@@ -1,9 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { LogOut, UserCheck } from 'lucide-react';
 import { EotcLogo } from '@/components/EotcLogo';
+import { supabase } from '@/lib/supabase-browser';
 
 export function AksumiteBorder() {
     return (
@@ -33,6 +35,38 @@ export function AksumiteBorder() {
 
 export function Navbar() {
     const pathname = usePathname();
+    const router = useRouter();
+    const [userLabel, setUserLabel] = useState<string | null>(null);
+
+    useEffect(() => {
+        supabase.auth.getSession().then(({ data }) => {
+            const user = data.session?.user;
+            if (user) {
+                const name = user.user_metadata?.full_name || user.email?.split('@')[0];
+                const role = user.user_metadata?.role || 'MEMBER';
+                setUserLabel(`${name} (${role})`);
+            }
+        });
+
+        const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+            const user = session?.user;
+            if (user) {
+                const name = user.user_metadata?.full_name || user.email?.split('@')[0];
+                const role = user.user_metadata?.role || 'MEMBER';
+                setUserLabel(`${name} (${role})`);
+            } else {
+                setUserLabel(null);
+            }
+        });
+
+        return () => listener.subscription.unsubscribe();
+    }, []);
+
+    const handleSignOut = async () => {
+        await supabase.auth.signOut();
+        setUserLabel(null);
+        router.push('/login');
+    };
 
     const navItems = [
         { href: '/', label: 'Home' },
@@ -40,7 +74,6 @@ export function Navbar() {
         { href: '/projects', label: 'Projects' },
         { href: '/portal/ceo', label: 'CEO Portal' },
         { href: '/portal/clergy', label: 'Clergy Portal' },
-        { href: '/login', label: 'Parish Login' },
     ];
 
     return (
@@ -67,6 +100,31 @@ export function Navbar() {
                             </Link>
                         );
                     })}
+
+                    {userLabel ? (
+                        <div className="flex items-center gap-3">
+                            <Link
+                                href="/portal/member"
+                                className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#2E5A44] text-amber-100"
+                            >
+                                <UserCheck className="w-3.5 h-3.5" />
+                                {userLabel}
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={handleSignOut}
+                                className="inline-flex items-center gap-1 text-xs text-stone-300 hover:text-amber-300 transition"
+                            >
+                                <LogOut className="w-3.5 h-3.5" />
+                                Sign Out
+                            </button>
+                        </div>
+                    ) : (
+                        <Link href="/login" className="text-amber-300 hover:underline transition">
+                            Parish Login
+                        </Link>
+                    )}
+
                     <Link
                         href="/give"
                         className="px-4 py-2 rounded-lg bg-amber-600 text-white hover:bg-amber-500 shadow-sm transition"
