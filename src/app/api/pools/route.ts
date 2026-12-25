@@ -1,37 +1,40 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 
+const PURPOSES: Record<string, string> = {
+  CLERGY_EQUALIZATION: "Guaranteed monthly salaries & +25% rural hardship bonuses for rural Kesis & Diyakon.",
+  CONSTRUCTION_CORP: "Direct bulk materials & church engineers building rural sanctuaries at cost.",
+  AGRICULTURE_TRUST: "Irrigation, tractors & commercial crops for self-sustaining parish farms.",
+  HEALTH_EDU: "Rural clinics & free K-12 STEM & Ge'ez schooling for rural clergy children.",
+};
+
 export async function GET() {
   try {
     const [poolsRes, donationsRes] = await Promise.all([
-      supabaseAdmin
-        .from("financial_pools")
-        .select("*")
-        .order("pool_code", { ascending: true }),
-      supabaseAdmin
-        .from("donations")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(15),
+      supabaseAdmin.from("financial_pools").select("*").order("code", { ascending: true }),
+      supabaseAdmin.from("donations").select("*").order("created_at", { ascending: false }).limit(15),
     ]);
 
-    const normalizedPools = (poolsRes.data || []).map((p: Record<string, unknown>) => ({
-      pool_code: p.pool_code,
-      pool_name: p.pool_name || p.name || p.pool_code,
-      restricted_purpose: p.restricted_purpose || p.description || "Restricted Escrow Pool",
-      current_balance_usd: Number(p.balance_usd ?? p.current_balance_usd ?? 0),
-    }));
+    const normalizedPools = (poolsRes.data || []).map((p: Record<string, unknown>) => {
+      const code = String(p.code || "");
+      return {
+        pool_code: code,
+        pool_name: String(p.name_en || code),
+        restricted_purpose: PURPOSES[code] || "Restricted Digital Escrow Pool",
+        current_balance_usd: Number(p.current_balance ?? 0),
+      };
+    });
 
     const normalizedDonations = (donationsRes.data || []).map((d: Record<string, unknown>) => ({
       id: d.id,
       donor_name: d.donor_name || "Anonymous",
-      amount_usd: Number(d.amount_usd ?? d.amount ?? 0),
-      amount_etb: Number(d.amount_etb ?? d.amount ?? 0),
+      amount_usd: Number(d.amount ?? 0),
+      amount_etb: Number(d.amount ?? 0),
       currency: d.currency || "USD",
       gateway: d.gateway || "STRIPE",
       pool_code: d.pool_code || "CLERGY_EQUALIZATION",
-      is_recurring: Boolean(d.is_recurring),
-      gateway_tx_ref: d.gateway_tx_ref || d.tx_reference || "VERIFIED-TX",
+      is_recurring: d.frequency === "MONTHLY",
+      gateway_tx_ref: d.gateway_tx_ref || "VERIFIED-TX",
       created_at: d.created_at,
     }));
 
