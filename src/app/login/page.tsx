@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { EotcLogo } from '@/components/EotcLogo';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Landmark, Lock, Users, ShieldCheck } from 'lucide-react';
 
@@ -63,7 +64,7 @@ export default function ParishLoginPage() {
             <main className="max-w-lg mx-auto px-6 py-12">
                 <div className="bg-white rounded-2xl border border-stone-200 p-8 shadow-sm">
                     <div className="flex items-center gap-2.5 text-amber-900 font-bold text-lg mb-2">
-                        <Landmark className="w-6 h-6 text-amber-700" />
+                        <EotcLogo className="w-9 h-9 shrink-0" />
                         <span>Parish & Institutional Portal</span>
                     </div>
                     <p className="text-sm text-stone-600 mb-6">

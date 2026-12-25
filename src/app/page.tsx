@@ -1,4 +1,5 @@
 'use client';
+import { EotcLogo } from '@/components/EotcLogo';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -79,7 +80,7 @@ export default function HomePage() {
       <header className="border-b border-stone-200 bg-white sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2 font-bold text-lg text-amber-900">
-            <Landmark className="w-6 h-6 text-amber-700 shrink-0" />
+            <EotcLogo className="w-9 h-9 shrink-0" />
             <span>EOTC Institutional & Development Trust</span>
           </Link>
 
