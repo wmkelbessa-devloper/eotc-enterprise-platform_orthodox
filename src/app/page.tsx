@@ -14,6 +14,7 @@ export default function HomePage() {
       navProjects: 'Projects',
       navCeo: 'CEO Portal',
       navClergy: 'Clergy Portal',
+      navLogin: 'Parish Login',
       navGive: 'Give / Support',
       badge: 'Constitutional Two-Wing Governance • 100% Digital Transparency',
       heroTitle: 'Uniting Sacred Tradition with Modern Institutional Excellence',
@@ -44,6 +45,7 @@ export default function HomePage() {
       navProjects: 'ፕሮጀክቶች',
       navCeo: 'የሥራ አስፈጻሚ ፖርታል',
       navClergy: 'የካህናት ፖርታል',
+      navLogin: 'የሰበካ መግቢያ',
       navGive: 'ድጋፍ ያድርጉ',
       badge: 'ሕገ-መንግሥታዊ የሁለት ክንፍ አስተዳደር • 100% ዲጂታል ግልጽነት',
       heroTitle: 'መንፈሳዊ ትውፊትን ከዘመናዊ የተቋም አስተዳደር ጋር ማዋሃድ',
@@ -93,6 +95,9 @@ export default function HomePage() {
             </Link>
             <Link href="/portal/clergy" className="hover:text-amber-800 transition">
               {t.navClergy}
+            </Link>
+            <Link href="/login" className="text-amber-800 font-bold hover:underline transition">
+              {t.navLogin}
             </Link>
             <Link
               href="/give"
