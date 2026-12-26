@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { createClient } from '@supabase/supabase-js';
 import {
     ShieldCheck,
     Database,
@@ -55,18 +56,7 @@ export default function TransparencyPage() {
     const [dependents, setDependents] = useState<number>(3);
 
     useEffect(() => {
-        fetch('/api/pools?t=' + Date.now(), { cache: 'no-store' })
-            .then((res) => res.json())
-            .then((data) => {
-                if (data.pools && data.pools.length > 0) {
-                    setPools(data.pools);
-                }
-                if (data.donations) {
-                    setDonations(data.donations);
-                }
-                setDataSource(data.source === 'live-postgres' ? 'live-postgres' : 'fallback');
-            })
-            .catch(() => setDataSource('fallback'));
+        const sb=createClient("https://qinwgeanejcobxllzvdb.supabase.co","sb_publishable_R003eLZS1XjclbftToSOGg_DIliFPDg");Promise.all([sb.from("financial_pools").select("*").order("code",{ascending:true}),sb.from("donations").select("*").order("created_at",{ascending:false}).limit(15)]).then(([p,d])=>{if(p.error){setDataSource("fallback");return;}const M:Record<string,string>={CLERGY_EQUALIZATION:"Guaranteed monthly salaries & +25% rural hardship bonuses for rural Kesis & Diyakon.",CONSTRUCTION_CORP:"Direct bulk materials & church engineers building rural sanctuaries at cost.",AGRICULTURE_TRUST:"Irrigation, tractors & commercial crops for self-sustaining parish farms.",HEALTH_EDU:"Rural clinics & free K-12 STEM & Ge'ez schooling for rural clergy children."};if(p.data?.length)setPools(p.data.map(x=>({pool_code:String(x.code||""),pool_name:String(x.name_en||x.code||""),restricted_purpose:M[String(x.code)]||"Restricted Digital Escrow Pool",current_balance_usd:Number(x.current_balance??0),last_audited_at:""})));if(d.data)setDonations(d.data.map(x=>({id:String(x.id),donor_name:String(x.donor_name||"Anonymous"),amount_usd:Number(x.amount??0),amount_etb:Number(x.amount??0),currency:String(x.currency||"USD"),gateway:String(x.gateway||"STRIPE"),pool_code:String(x.pool_code||"CLERGY_EQUALIZATION"),is_recurring:x.frequency==="MONTHLY",gateway_tx_ref:String(x.gateway_tx_ref||"VERIFIED-TX"),created_at:String(x.created_at||"")})));setDataSource("live-postgres");}).catch(()=>setDataSource("fallback"));
     }, []);
 
     const simulatedPay = calculateClergyMonthlyPay({
