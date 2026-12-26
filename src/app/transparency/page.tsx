@@ -55,7 +55,7 @@ export default function TransparencyPage() {
     const [dependents, setDependents] = useState<number>(3);
 
     useEffect(() => {
-        fetch('/api/pools')
+        fetch('/api/pools?t=' + Date.now(), { cache: 'no-store' })
             .then((res) => res.json())
             .then((data) => {
                 if (data.pools && data.pools.length > 0) {
