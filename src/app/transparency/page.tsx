@@ -46,6 +46,7 @@ export default function TransparencyPage() {
     const [pools, setPools] = useState<FinancialPool[]>(DEFAULT_POOLS);
     const [donations, setDonations] = useState<AuditedDonation[]>([]);
     const [dataSource, setDataSource] = useState<'loading' | 'live-postgres' | 'fallback'>('loading');
+    const [dbError, setDbError] = useState<string>('');
 
     // Rural Clergy Pay Matrix Simulator state
     const [clergyRank, setClergyRank] = useState<'KESIS' | 'DIYAKON'>('KESIS');
@@ -56,7 +57,7 @@ export default function TransparencyPage() {
     const [dependents, setDependents] = useState<number>(3);
 
     useEffect(() => {
-        const sb=createClient("https://qinwgeanejcobxllzvdb.supabase.co", "PASTE_YOUR_EYJ_KEY_HERE");Promise.all([sb.from("financial_pools").select("*").order("code",{ascending:true}),sb.from("donations").select("*").order("created_at",{ascending:false}).limit(15)]).then(([p,d])=>{if(p.error){setDataSource("fallback");return;}const M:Record<string,string>={CLERGY_EQUALIZATION:"Guaranteed monthly salaries & +25% rural hardship bonuses for rural Kesis & Diyakon.",CONSTRUCTION_CORP:"Direct bulk materials & church engineers building rural sanctuaries at cost.",AGRICULTURE_TRUST:"Irrigation, tractors & commercial crops for self-sustaining parish farms.",HEALTH_EDU:"Rural clinics & free K-12 STEM & Ge'ez schooling for rural clergy children."};if(p.data?.length)setPools(p.data.map(x=>({pool_code:String(x.code||""),pool_name:String(x.name_en||x.code||""),restricted_purpose:M[String(x.code)]||"Restricted Digital Escrow Pool",current_balance_usd:Number(x.current_balance??0),last_audited_at:""})));if(d.data)setDonations(d.data.map(x=>({id:String(x.id),donor_name:String(x.donor_name||"Anonymous"),amount_usd:Number(x.amount??0),amount_etb:Number(x.amount??0),currency:String(x.currency||"USD"),gateway:String(x.gateway||"STRIPE"),pool_code:String(x.pool_code||"CLERGY_EQUALIZATION"),is_recurring:x.frequency==="MONTHLY",gateway_tx_ref:String(x.gateway_tx_ref||"VERIFIED-TX"),created_at:String(x.created_at||"")})));setDataSource("live-postgres");}).catch(()=>setDataSource("fallback"));
+        const sb=createClient("https://qinwgeanejcobxllzvdb.supabase.co", "PASTE_YOUR_EYJ_KEY_HERE");Promise.all([sb.from("financial_pools").select("*").order("code",{ascending:true}),sb.from("donations").select("*").order("created_at",{ascending:false}).limit(15)]).then(([p,d])=>{if(p.error){setDbError(p.error.message);setDataSource("fallback");return;}const M:Record<string,string>={CLERGY_EQUALIZATION:"Guaranteed monthly salaries & +25% rural hardship bonuses for rural Kesis & Diyakon.",CONSTRUCTION_CORP:"Direct bulk materials & church engineers building rural sanctuaries at cost.",AGRICULTURE_TRUST:"Irrigation, tractors & commercial crops for self-sustaining parish farms.",HEALTH_EDU:"Rural clinics & free K-12 STEM & Ge'ez schooling for rural clergy children."};if(p.data?.length)setPools(p.data.map(x=>({pool_code:String(x.code||""),pool_name:String(x.name_en||x.code||""),restricted_purpose:M[String(x.code)]||"Restricted Digital Escrow Pool",current_balance_usd:Number(x.current_balance??0),last_audited_at:""})));if(d.data)setDonations(d.data.map(x=>({id:String(x.id),donor_name:String(x.donor_name||"Anonymous"),amount_usd:Number(x.amount??0),amount_etb:Number(x.amount??0),currency:String(x.currency||"USD"),gateway:String(x.gateway||"STRIPE"),pool_code:String(x.pool_code||"CLERGY_EQUALIZATION"),is_recurring:x.frequency==="MONTHLY",gateway_tx_ref:String(x.gateway_tx_ref||"VERIFIED-TX"),created_at:String(x.created_at||"")})));setDataSource("live-postgres");}).catch((e)=>{setDbError(String(e));setDataSource("fallback");});
     }, []);
 
     const simulatedPay = calculateClergyMonthlyPay({
@@ -167,7 +168,7 @@ export default function TransparencyPage() {
 
                     {donations.length === 0 ? (
                         <div className="p-8 text-center rounded-xl bg-[#F7F3EB] border border-dashed border-[#D8CBB8] text-sm text-stone-600">
-                            No completed webhook transactions recorded yet. Complete a test payment on{' '}
+                            No completed webhook transactions recorded yet. {dbError && <span className="block mt-2 text-red-700 font-mono text-xs">DB Error: {dbError}</span>} Complete a test payment on{' '}
                             <Link href="/give" className="font-bold text-amber-800 underline">
                                 /give
                             </Link>{' '}
