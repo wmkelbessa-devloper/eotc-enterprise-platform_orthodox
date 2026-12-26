@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ checkoutUrl: session.url, txRef });
     }
 
-    // Ethiopia ETB via Chapa / Telebirr
+    // Ethiopia ETB via Built-in Telebirr/Chapa Sandbox (or live Chapa when CHAPA_SECRET_KEY is added)
     const chapaKey = process.env.CHAPA_SECRET_KEY;
     if (!chapaKey || chapaKey.includes("your_chapa_secret_key")) {
       const etbAmount = Number(amount || 0);
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ simulated: true, txRef });
     }
 
-    const chapaResponse = await fetch("https://api.chapa.co/v1/transaction/initialize", {
+    const chapaResponse = await fetch("https://chapa.co", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${chapaKey}`,
